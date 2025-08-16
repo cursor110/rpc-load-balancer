@@ -5,7 +5,7 @@ use std::sync::Arc;
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::{accept_async, WebSocketStream};
 use anyhow::Result;
-use log::{debug, error, info};
+use log::{debug, error, info, warn};
 
 pub struct WebSocketServer {
     port: u16,
@@ -21,7 +21,7 @@ impl WebSocketServer {
     }
 
     pub async fn start(&self) -> Result<()> {
-        let addr = format!("127.0.0.1:{}", self.port);
+        let addr = format!("0.0.0.0:{}", self.port);
         let listener = TcpListener::bind(&addr).await?;
         info!("WebSocket server listening on {}", addr);
 
@@ -63,14 +63,15 @@ impl WebSocketServer {
                         
                         match Self::process_message(&text, &load_balancer).await {
                             Ok(response) => {
+                                info!("📤 Sending response to client: {}", response);
                                 let response_msg = tokio_tungstenite::tungstenite::Message::Text(response);
                                 if let Err(e) = ws_stream.send(response_msg).await {
-                                    error!("Failed to send response: {}", e);
+                                    error!("❌ Failed to send response: {}", e);
                                     break;
                                 }
                             }
                             Err(e) => {
-                                error!("Failed to process message: {}", e);
+                                error!("❌ Failed to process message: {}", e);
                                 let error_response = json!({
                                     "error": e.to_string(),
                                     "success": false
@@ -79,7 +80,7 @@ impl WebSocketServer {
                                     error_response.to_string()
                                 );
                                 if let Err(e) = ws_stream.send(error_msg).await {
-                                    error!("Failed to send error response: {}", e);
+                                    error!("❌ Failed to send error response: {}", e);
                                     break;
                                 }
                             }
@@ -104,18 +105,23 @@ impl WebSocketServer {
         if let Some(method) = parsed.get("method").and_then(|m| m.as_str()) {
             let params = parsed.get("params").cloned();
             
+            info!("📨 Processing RPC method: {} with params: {:?}", method, params);
+            
             match method {
                 "eth_blockNumber" | "eth_getBalance" | "eth_getBlockByNumber" => {
                     // 处理常见的以太坊RPC方法
+                    info!("🔍 Handling Ethereum RPC method: {}", method);
                     let response = load_balancer.send_request(method, params).await?;
                     
                     if response.success {
+                        info!("✅ Ethereum RPC method {} completed successfully", method);
                         Ok(json!({
                             "success": true,
                             "result": response.data,
                             "method": method
                         }).to_string())
                     } else {
+                        warn!("⚠️ Ethereum RPC method {} failed: {:?}", method, response.error);
                         Ok(json!({
                             "success": false,
                             "error": response.error,
@@ -138,6 +144,24 @@ impl WebSocketServer {
                     Ok(json!({
                         "success": true,
                         "result": nodes,
+                        "method": method
+                    }).to_string())
+                }
+                "get_connection_stats" => {
+                    // 获取WebSocket连接统计信息
+                    let stats = load_balancer.get_connection_stats().await;
+                    Ok(json!({
+                        "success": true,
+                        "result": stats,
+                        "method": method
+                    }).to_string())
+                }
+                "force_reconnect" => {
+                    // 强制重新连接所有WebSocket
+                    load_balancer.force_reconnect_all().await;
+                    Ok(json!({
+                        "success": true,
+                        "result": "Reconnection initiated",
                         "method": method
                     }).to_string())
                 }

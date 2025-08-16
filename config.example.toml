@@ -9,21 +9,21 @@ request_timeout = 10
 # RPC节点配置
 [[rpc_nodes]]
 name = "BSC-Node-1"
-url = "https://bsc-dataseed1.binance.org"
+url = "https://your-bsc-node-1.com"
 weight = 1
 max_requests_per_second = 100
 enabled = true
 
 [[rpc_nodes]]
 name = "BSC-Node-2"
-url = "https://bsc-dataseed2.binance.org"
+url = "https://your-bsc-node-2.com"
 weight = 1
 max_requests_per_second = 100
 enabled = true
 
 [[rpc_nodes]]
 name = "BSC-Node-3"
-url = "https://bsc-dataseed3.binance.org"
+url = "https://your-bsc-node-3.com"
 weight = 1
 max_requests_per_second = 100
 enabled = true
@@ -31,7 +31,7 @@ enabled = true
 # 可以添加更多节点
 [[rpc_nodes]]
 name = "BSC-Node-4"
-url = "https://bsc-dataseed4.binance.org"
+url = "https://your-bsc-node-4.com"
 weight = 2
 max_requests_per_second = 150
 enabled = true

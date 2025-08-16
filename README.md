@@ -6,10 +6,12 @@
 
 - 🔄 **智能负载均衡**: 支持轮询、加权轮询和最少连接数策略
 - 🌐 **WebSocket服务**: 提供实时双向通信接口
+- ⚡ **双协议支持**: 同时支持WSS（低延迟）和HTTP（兼容性）
 - 📊 **健康监控**: 自动监控节点状态和请求限制
 - 🚀 **高性能**: 基于Tokio异步运行时，支持高并发
 - 🛡️ **容错机制**: 自动故障转移和重试机制
 - 📝 **详细日志**: 完整的请求日志和错误追踪
+- ⚙️ **环境配置**: 支持.env文件配置，易于部署和管理
 
 ## 架构设计
 
@@ -26,6 +28,13 @@
 │   Client Apps   │    │  Node Selection  │    │  BSC Nodes      │
 │                 │    │  Strategy        │    │                 │
 └─────────────────┘    └──────────────────┘    └─────────────────┘
+                                │                       │
+                                │                       │
+                                ▼                       ▼
+                    ┌──────────────────┐    ┌─────────────────┐
+                    │  Protocol Router │    │  WSS + HTTP     │
+                    │                  │    │  Mixed Nodes    │
+                    └──────────────────┘    └─────────────────┘
 ```
 
 ## 快速开始
@@ -48,12 +57,46 @@ cd rpc-load-balancer
 
 ### 3. 配置节点
 
-编辑 `src/config.rs` 中的节点配置，或通过环境变量设置：
+#### 方法1: 环境变量配置（推荐）
+
+创建 `.env` 文件并配置节点：
+
+```bash
+# 复制配置模板
+cp .env.example .env
+
+# 编辑配置
+nano .env
+```
+
+配置示例：
+```bash
+# WebSocket服务器配置
+WEBSOCKET_PORT=8080
+LOAD_BALANCING_STRATEGY=RoundRobin
+
+# BSC WSS节点（低延迟）
+BSC_NODE_1_URL=wss://your-wss-node-1.com
+BSC_NODE_1_NAME=BSC-WSS-Node-1
+BSC_NODE_1_WEIGHT=2
+BSC_NODE_1_MAX_REQUESTS_PER_SECOND=100
+BSC_NODE_1_ENABLED=true
+
+BSC_NODE_2_URL=wss://your-wss-node-2.com
+BSC_NODE_2_NAME=BSC-WSS-Node-2
+BSC_NODE_2_WEIGHT=2
+BSC_NODE_2_MAX_REQUESTS_PER_SECOND=100
+BSC_NODE_2_ENABLED=true
+```
+
+#### 方法2: 代码配置
+
+编辑 `src/config.rs` 中的节点配置：
 
 ```rust
 // 默认配置包含3个BSC节点
 RpcNode {
-    url: "https://bsc-dataseed1.binance.org".to_string(),
+    url: "https://your-bsc-node-1.com".to_string(),
     name: "BSC-Node-1".to_string(),
     weight: 1,
     max_requests_per_second: Some(100),
@@ -139,19 +182,23 @@ cargo run --release
 
 ### 节点配置
 
-- `url`: RPC节点地址
+- `url`: RPC节点地址（支持 `wss://` 和 `https://`）
 - `name`: 节点名称
 - `weight`: 权重（用于加权轮询）
 - `max_requests_per_second`: 每秒最大请求数
 - `enabled`: 是否启用
 
+**协议优先级**: WSS节点通常具有更低的延迟，建议设置更高的权重
+
 ## 性能特性
 
 - **异步处理**: 基于Tokio异步运行时
-- **连接池**: 复用HTTP连接
+- **双协议支持**: 自动选择WSS（低延迟）或HTTP（兼容性）
+- **连接池**: 复用HTTP连接，WebSocket长连接
 - **超时控制**: 可配置的请求超时
 - **速率限制**: 智能的请求限制管理
 - **故障转移**: 自动切换到健康节点
+- **协议优化**: WSS节点优先，减少网络延迟
 
 ## 监控和日志
 
